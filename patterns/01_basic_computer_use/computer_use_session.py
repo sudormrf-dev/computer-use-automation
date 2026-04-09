@@ -26,7 +26,12 @@ logger = logging.getLogger(__name__)
 
 @runtime_checkable
 class AnthropicClient(Protocol):
-    """Minimal protocol satisfied by anthropic.Anthropic and test doubles."""
+    """Minimal protocol for a computer-use client; satisfied by AnthropicClientAdapter and test doubles.
+
+    Note: the real ``anthropic.Anthropic`` SDK exposes ``client.messages.create(...)``
+    rather than a flat ``create_message`` method.  Use :class:`AnthropicClientAdapter`
+    to wrap a real SDK client so it satisfies this Protocol.
+    """
 
     def create_message(
         self,
@@ -36,6 +41,45 @@ class AnthropicClient(Protocol):
         tools: list[dict[str, Any]],
         messages: list[dict[str, Any]],
     ) -> Any: ...
+
+
+class AnthropicClientAdapter:
+    """Wraps the real ``anthropic.Anthropic`` SDK client to satisfy :class:`AnthropicClient`.
+
+    The Anthropic SDK exposes ``client.messages.create(...)``; this adapter
+    bridges that to the ``create_message`` interface used by :class:`ComputerUseSession`.
+
+    Example::
+
+        import anthropic
+        from patterns.basic_computer_use.computer_use_session import (
+            AnthropicClientAdapter, ComputerUseSession, SessionConfig,
+        )
+
+        session = ComputerUseSession(
+            client=AnthropicClientAdapter(anthropic.Anthropic()),
+            config=SessionConfig(max_steps=20),
+        )
+    """
+
+    def __init__(self, client: Any) -> None:
+        self._client = client
+
+    def create_message(
+        self,
+        *,
+        model: str,
+        max_tokens: int,
+        tools: list[dict[str, Any]],
+        messages: list[dict[str, Any]],
+    ) -> Any:
+        """Delegate to ``client.messages.create``."""
+        return self._client.messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            tools=tools,
+            messages=messages,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -55,7 +99,7 @@ class StepStatus(StrEnum):
 class SessionConfig:
     """Configuration for a ComputerUseSession."""
 
-    model: str = "claude-opus-4-5"
+    model: str = "claude-opus-4-0"
     max_steps: int = 50
     require_approval: bool = False
     screenshot_interval_ms: int = 500

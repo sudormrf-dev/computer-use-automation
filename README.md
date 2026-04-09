@@ -73,10 +73,12 @@ python examples/web_form_automation.py
 
 ```python
 import anthropic
-from patterns.basic_computer_use.computer_use_session import ComputerUseSession, SessionConfig
+from patterns.basic_computer_use.computer_use_session import (
+    AnthropicClientAdapter, ComputerUseSession, SessionConfig,
+)
 
 session = ComputerUseSession(
-    client=anthropic.Anthropic(),  # reads ANTHROPIC_API_KEY from env
+    client=AnthropicClientAdapter(anthropic.Anthropic()),  # reads ANTHROPIC_API_KEY from env
     config=SessionConfig(max_steps=20, require_approval=True),
 )
 result = session.execute_task("Open Chrome and navigate to example.com")
