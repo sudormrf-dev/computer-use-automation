@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -157,19 +158,23 @@ class RBACManager:
 
     def __init__(self) -> None:
         self._roles: dict[str, Role] = {}  # session_id -> Role
+        self._lock = threading.RLock()  # guards _roles for concurrent access
 
     def assign_role(self, session_id: str, role: Role) -> None:
         """Assign a role to a session."""
-        self._roles[session_id] = role
+        with self._lock:
+            self._roles[session_id] = role
         logger.info("Assigned role %r to session %s", role.name, session_id)
 
     def get_role(self, session_id: str) -> Role | None:
         """Return the role assigned to a session, or None."""
-        return self._roles.get(session_id)
+        with self._lock:
+            return self._roles.get(session_id)
 
     def has_permission(self, session_id: str, perm: Permission) -> bool:
         """Return True if the session's role grants the permission."""
-        role = self._roles.get(session_id)
+        with self._lock:
+            role = self._roles.get(session_id)
         if role is None:
             logger.warning("No role assigned to session %s; denying %s", session_id, perm)
             return False
@@ -183,7 +188,8 @@ class RBACManager:
             PermissionDeniedError: if the permission is not granted.
         """
         if not self.has_permission(session_id, perm):
-            role = self._roles.get(session_id)
+            with self._lock:
+                role = self._roles.get(session_id)
             role_name = role.name if role else "unassigned"
             msg = (
                 f"Permission denied: session={session_id} role={role_name} "

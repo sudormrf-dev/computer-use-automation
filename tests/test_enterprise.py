@@ -268,3 +268,83 @@ def test_vdi_mock_connect_disconnect() -> None:
         assert isinstance(screenshot, bytes)
         assert screenshot[:4] == b"\x89PNG"
     assert not vdi.is_connected
+
+
+# ---------------------------------------------------------------------------
+# New: CrashRecovery stale lock cleanup
+# ---------------------------------------------------------------------------
+
+
+def test_crash_recovery_stale_lock_is_ignored(tmp_path: Path) -> None:
+    """A lock file older than max_lock_age_seconds must be cleaned up, not recovered."""
+    import time
+
+    recovery = CrashRecovery(state_dir=tmp_path, max_lock_age_seconds=1)
+    sid = "stale_session"
+    recovery.begin_session(sid)
+    recovery.record_heartbeat(sid, step=2, task="stale task", messages=[], actions=[])
+
+    # Backdate the lock file so it appears very old.
+    lock_path = tmp_path / f"{sid}.lock"
+    old_timestamp = time.time() - 3600  # 1 hour ago
+    lock_path.write_text(str(old_timestamp), encoding="utf-8")
+
+    result = recovery.check_for_crash(sid)
+    assert not result.recovered
+    assert not lock_path.exists(), "Stale lock should have been removed"
+
+
+def test_crash_recovery_fresh_lock_still_recovered(tmp_path: Path) -> None:
+    """A lock file within max_lock_age must still trigger recovery."""
+    recovery = CrashRecovery(state_dir=tmp_path, max_lock_age_seconds=3600)
+    sid = "fresh_crash"
+    recovery.begin_session(sid)
+    recovery.record_heartbeat(sid, step=5, task="fresh task", messages=[], actions=[])
+
+    # Lock timestamp is current (written by begin_session), well within age limit.
+    result = recovery.check_for_crash(sid)
+    assert result.recovered
+    assert result.recovery_step == 5
+
+
+def test_crash_recovery_corrupt_lock_treated_as_fresh(tmp_path: Path) -> None:
+    """A lock file with non-numeric content defaults to age=0 (not stale)."""
+    recovery = CrashRecovery(state_dir=tmp_path, max_lock_age_seconds=1)
+    sid = "corrupt_lock"
+    recovery.begin_session(sid)
+    recovery.record_heartbeat(sid, step=1, task="t", messages=[], actions=[])
+
+    lock_path = tmp_path / f"{sid}.lock"
+    lock_path.write_text("not-a-timestamp", encoding="utf-8")
+
+    # Age defaults to 0 which is < max_lock_age=1, so lock stays and recovery triggers.
+    result = recovery.check_for_crash(sid)
+    assert result.recovered
+
+
+# ---------------------------------------------------------------------------
+# New: RBAC role mutation (grant / revoke)
+# ---------------------------------------------------------------------------
+
+
+def test_rbac_role_grant_and_revoke() -> None:
+    """Role.grant() and Role.revoke() mutate permissions correctly."""
+    role = standard_user_role()
+    assert not role.has_permission(Permission.SHELL_EXECUTE)
+
+    role.grant(Permission.SHELL_EXECUTE)
+    assert role.has_permission(Permission.SHELL_EXECUTE)
+
+    role.revoke(Permission.SHELL_EXECUTE)
+    assert not role.has_permission(Permission.SHELL_EXECUTE)
+
+
+def test_rbac_check_action_maps_correctly() -> None:
+    """check_action must map known action strings to the right permission."""
+    rbac = RBACManager()
+    rbac.assign_role("s", standard_user_role())
+
+    assert rbac.check_action("s", "left_click")
+    assert rbac.check_action("s", "screenshot")
+    assert not rbac.check_action("s", "bash")
+    assert not rbac.check_action("s", "write_file")

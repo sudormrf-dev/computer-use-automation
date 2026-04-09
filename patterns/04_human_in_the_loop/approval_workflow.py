@@ -195,7 +195,7 @@ async def _console_backend(request: ApprovalRequest) -> ApprovalResponse:
         f"  Context    : {request.context}\n",
         file=sys.stderr,
     )
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     answer = await loop.run_in_executor(
         None, lambda: input("Approve? [y/n/reason]: ").strip()
     )

@@ -15,6 +15,9 @@ from typing import Any
 
 from .session_state import SessionSnapshot, SessionState
 
+# Default: lock files older than 24 h are considered stale and cleaned up.
+_DEFAULT_MAX_LOCK_AGE_SECONDS = 86_400
+
 logger = logging.getLogger(__name__)
 
 
@@ -56,10 +59,15 @@ class CrashRecovery:
 
     _LOCK_SUFFIX = ".lock"
 
-    def __init__(self, state_dir: Path | str = Path("/tmp/cu_sessions")) -> None:  # noqa: S108  # nosec B108
+    def __init__(
+        self,
+        state_dir: Path | str = Path("/tmp/cu_sessions"),  # noqa: S108  # nosec B108
+        max_lock_age_seconds: float = _DEFAULT_MAX_LOCK_AGE_SECONDS,
+    ) -> None:
         self._state = SessionState(state_dir)
         self._state_dir = Path(state_dir)
         self._state_dir.mkdir(parents=True, exist_ok=True)
+        self._max_lock_age = max_lock_age_seconds
 
     # ------------------------------------------------------------------
     # Public API
@@ -73,11 +81,26 @@ class CrashRecovery:
         - A lock file that exists (session was running)
         - A valid snapshot saved on disk
 
+        Stale lock files (older than ``max_lock_age_seconds``) are removed
+        automatically and do not trigger recovery.
+
         Returns:
             RecoveryResult describing whether recovery is needed.
         """
         lock = self._lock_path(session_id)
         has_snapshot = self._state.exists(session_id)
+
+        # Clean up stale locks left by processes that died long ago.
+        if lock.exists():
+            try:
+                lock_age = time.time() - float(lock.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                lock_age = 0.0
+            if lock_age > self._max_lock_age:
+                logger.warning(
+                    "Removing stale lock for session %s (age=%.0fs)", session_id, lock_age
+                )
+                lock.unlink(missing_ok=True)
 
         if lock.exists() and has_snapshot:
             logger.warning("Detected crash for session %s; recovering", session_id)

@@ -8,6 +8,7 @@ to file, in-memory storage, and custom sinks.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import time
@@ -15,7 +16,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any, ClassVar, TextIO
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -117,7 +118,11 @@ class AuditTrail:
 
         if log_file:
             log_file.parent.mkdir(parents=True, exist_ok=True)
-            self._file = log_file.open("a", encoding="utf-8")
+            # Open with mode 0o600 so audit logs are not world-readable.
+            fd = log_file.open("a", encoding="utf-8")
+            with contextlib.suppress(OSError):
+                log_file.chmod(0o600)
+            self._file = fd
 
     # ------------------------------------------------------------------
     # Public logging helpers
@@ -257,8 +262,20 @@ class AuditTrail:
     # Private
     # ------------------------------------------------------------------
 
+    _SEVERITY_ORDER: ClassVar[dict[str, int]] = {
+        "debug": 0,
+        "info": 1,
+        "warning": 2,
+        "error": 3,
+        "critical": 4,
+    }
+
     def _emit(self, event: AuditEvent) -> AuditEvent:
-        """Store event, write to file, invoke sinks."""
+        """Store event, write to file, invoke sinks — respects min_severity."""
+        if self._SEVERITY_ORDER.get(event.severity.value, 0) < self._SEVERITY_ORDER.get(
+            self._min_severity.value, 0
+        ):
+            return event
         self._events.append(event)
         if self._file:
             self._file.write(event.to_json() + "\n")
