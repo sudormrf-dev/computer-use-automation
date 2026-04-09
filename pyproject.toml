@@ -29,6 +29,12 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "PLC0415", "TRY003", "EM101", "EM102", "ARG001", "ARG002", "TC003"]
+"examples/**" = ["S101", "PLR2004"]
+"patterns/02_sandboxing/**" = ["S603", "S607"]
+"patterns/05_enterprise_patterns/vdi_integration.py" = ["S603", "S607"]
+
 [tool.mypy]
 python_version = "3.11"
 strict = false

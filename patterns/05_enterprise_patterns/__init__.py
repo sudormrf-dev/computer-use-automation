@@ -10,13 +10,13 @@ from .role_based_access import (
 from .vdi_integration import VDIConfig, VDIProvider, VDISession
 
 __all__ = [
-    "VDISession",
-    "VDIConfig",
-    "VDIProvider",
     "MultiScreenManager",
-    "ScreenLayout",
+    "Permission",
     "RBACManager",
     "Role",
-    "Permission",
+    "ScreenLayout",
+    "VDIConfig",
+    "VDIProvider",
+    "VDISession",
     "rbac_required",
 ]

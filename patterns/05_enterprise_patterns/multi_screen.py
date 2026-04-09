@@ -167,7 +167,8 @@ class MultiScreenManager:
             )
             screen = self.layout.primary()
         if screen is None:
-            raise RuntimeError("No screens configured in layout")
+            msg = "No screens configured in layout"
+            raise RuntimeError(msg)
         return screen
 
     def set_active_screen(self, screen_id: int) -> None:

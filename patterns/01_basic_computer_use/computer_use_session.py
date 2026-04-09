@@ -11,9 +11,10 @@ from __future__ import annotations
 import base64
 import logging
 import time
+import uuid
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, ClassVar, Protocol, runtime_checkable
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +144,7 @@ class ComputerUseSession:
         print(result.success, result.steps_taken)
     """
 
-    COMPUTER_TOOL: dict[str, Any] = {
+    COMPUTER_TOOL: ClassVar[dict[str, Any]] = {
         "type": "computer_20241022",
         "name": "computer",
         "display_width_px": 1920,
@@ -248,7 +249,7 @@ class ComputerUseSession:
                     break
 
         except Exception as exc:
-            logger.exception("[%s] Unhandled error: %s", self.session_id, exc)
+            logger.exception("[%s] Unhandled error", self.session_id)
             return TaskResult(
                 task=task,
                 success=False,
@@ -344,6 +345,4 @@ class ComputerUseSession:
 
 
 def _generate_id() -> str:
-    import uuid
-
     return uuid.uuid4().hex[:12]

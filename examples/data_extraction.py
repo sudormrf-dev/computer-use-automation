@@ -30,9 +30,11 @@ class MockAnthropicClient:
     def __init__(self) -> None:
         self._calls = 0
 
-    def create_message(self, **kwargs: Any) -> Any:
+    _MAX_TOOL_CALLS = 3
+
+    def create_message(self, **_kwargs: Any) -> Any:
         self._calls += 1
-        if self._calls < 3:
+        if self._calls < self._MAX_TOOL_CALLS:
             return _ToolUseResponse("type", {"text": f"extracted_row_{self._calls}"})
         return _TextResponse("Extraction complete. Found 2 rows.")
 

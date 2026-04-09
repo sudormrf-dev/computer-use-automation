@@ -7,6 +7,8 @@ via resource module (POSIX) or cgroups-style Docker flags.
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import logging
 import resource
 from dataclasses import dataclass
@@ -94,7 +96,8 @@ def apply_resource_limits(limits: ResourceLimits) -> None:
             _set_no_new_privs()
 
     except (OSError, ValueError) as exc:
-        raise ResourceLimitError(f"Failed to set resource limits: {exc}") from exc
+        msg = f"Failed to set resource limits: {exc}"
+        raise ResourceLimitError(msg) from exc
 
 
 def get_current_limits() -> dict[str, Any]:
@@ -113,6 +116,9 @@ def get_current_limits() -> dict[str, Any]:
     return result
 
 
+_PR_SET_NO_NEW_PRIVS = 38
+
+
 def _set_no_new_privs() -> None:
     """
     Set the no_new_privs bit on Linux via prctl(PR_SET_NO_NEW_PRIVS).
@@ -120,12 +126,8 @@ def _set_no_new_privs() -> None:
     Silently skips on non-Linux platforms.
     """
     try:
-        import ctypes
-        import ctypes.util
-
         lib = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
-        PR_SET_NO_NEW_PRIVS = 38
-        ret = lib.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
+        ret = lib.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
         if ret != 0:
             logger.warning("prctl(PR_SET_NO_NEW_PRIVS) returned %d", ret)
         else:

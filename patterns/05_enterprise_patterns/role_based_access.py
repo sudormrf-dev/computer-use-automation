@@ -237,9 +237,8 @@ def rbac_required(
                 # Try positional arg (first arg is usually session_id)
                 sid = args[0]
             if sid is None:
-                raise PermissionDeniedError(
-                    f"Cannot determine session_id for RBAC check on {fn.__name__}"
-                )
+                msg = f"Cannot determine session_id for RBAC check on {fn.__name__}"
+                raise PermissionDeniedError(msg)
             rbac_manager.require(permission, session_id=str(sid))
             return fn(*args, **kwargs)
 

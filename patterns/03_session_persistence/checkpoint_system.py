@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -78,7 +79,7 @@ class CheckpointSystem:
 
     def __init__(
         self,
-        storage_dir: Path | str = Path("/tmp/cu_checkpoints"),
+        storage_dir: Path | str = Path("/tmp/cu_checkpoints"),  # noqa: S108  # nosec B108
         max_per_session: int = 10,
     ) -> None:
         self.storage_dir = Path(storage_dir)
@@ -113,8 +114,6 @@ class CheckpointSystem:
         Returns:
             The created Checkpoint.
         """
-        import uuid
-
         ckpt = Checkpoint(
             checkpoint_id=uuid.uuid4().hex[:8],
             session_id=session_id,
@@ -144,7 +143,7 @@ class CheckpointSystem:
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
                 checkpoints.append(Checkpoint.from_dict(data))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("Skipping corrupt checkpoint %s: %s", p, exc)
         return sorted(checkpoints, key=lambda c: c.created_at)
 
@@ -171,10 +170,11 @@ class CheckpointSystem:
                 return c
             if step is not None and c.step == step:
                 return c
-        raise ValueError(
+        msg = (
             f"No checkpoint found for session={session_id} "
             f"label={label} id={checkpoint_id} step={step}"
         )
+        raise ValueError(msg)
 
     def delete(self, session_id: str, checkpoint_id: str) -> None:
         """Delete a single checkpoint by ID."""

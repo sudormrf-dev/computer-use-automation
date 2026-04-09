@@ -31,11 +31,14 @@ class MockAnthropicClient:
     def __init__(self) -> None:
         self._calls = 0
 
-    def create_message(self, **kwargs: Any) -> Any:
+    _SCREENSHOT_CALL = 1
+    _KEY_CALL = 2
+
+    def create_message(self, **_kwargs: Any) -> Any:
         self._calls += 1
-        if self._calls == 1:
+        if self._calls == self._SCREENSHOT_CALL:
             return _ToolUseResponse("screenshot", {})
-        if self._calls == 2:
+        if self._calls == self._KEY_CALL:
             return _ToolUseResponse("key", {"text": "ctrl+p"})
         return _TextResponse("Report saved to Downloads/report.pdf")
 
@@ -75,9 +78,9 @@ def run_report_generation(session_id: str = "report_gen_001") -> None:
     rbac.assign_role(session_id, standard_user_role())
 
     # Verify the role cannot execute shell commands
-    assert not rbac.has_permission(session_id, Permission.SHELL_EXECUTE), (
-        "standard_user should not have shell access"
-    )
+    if rbac.has_permission(session_id, Permission.SHELL_EXECUTE):
+        msg = "standard_user should not have shell access"
+        raise AssertionError(msg)
     logger.info("RBAC: session %s assigned standard_user role", session_id)
 
     # Set up audit trail

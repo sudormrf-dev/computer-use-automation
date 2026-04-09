@@ -55,7 +55,7 @@ class SessionSnapshot:
     def from_dict(cls, data: dict[str, Any]) -> SessionSnapshot:
         """Deserialize from a plain dict (e.g. from json.loads)."""
         # Allow forward compatibility: drop unknown fields
-        known = {f for f in cls.__dataclass_fields__}
+        known = set(cls.__dataclass_fields__)
         filtered = {k: v for k, v in data.items() if k in known}
         return cls(**filtered)
 
@@ -89,7 +89,7 @@ class SessionState:
         assert loaded.task == "Fill out the TPS report"
     """
 
-    def __init__(self, storage_dir: Path | str = Path("/tmp/cu_sessions")) -> None:
+    def __init__(self, storage_dir: Path | str = Path("/tmp/cu_sessions")) -> None:  # noqa: S108  # nosec B108
         self.storage_dir = Path(storage_dir)
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -120,7 +120,8 @@ class SessionState:
         """
         path = self._path(session_id)
         if not path.exists():
-            raise FileNotFoundError(f"No session found: {session_id}")
+            msg = f"No session found: {session_id}"
+            raise FileNotFoundError(msg)
         data = json.loads(path.read_text(encoding="utf-8"))
         snapshot = SessionSnapshot.from_dict(data)
         logger.debug("Loaded session %s (step=%d)", session_id, snapshot.step)

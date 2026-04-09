@@ -22,6 +22,7 @@ from patterns.human_in_the_loop.approval_workflow import (
     ApprovalDecision,
     ApprovalRequest,
     ApprovalWorkflow,
+    _console_backend,
     make_auto_approve_backend,
 )
 from patterns.human_in_the_loop.audit_trail import AuditTrail
@@ -36,7 +37,7 @@ class MockAnthropicClient:
     def __init__(self, responses: list[Any]) -> None:
         self._responses = iter(responses)
 
-    def create_message(self, **kwargs: Any) -> Any:
+    def create_message(self, **_kwargs: Any) -> Any:
         try:
             return next(self._responses)
         except StopIteration:
@@ -55,7 +56,7 @@ class _TextBlock:
         self.text = text
 
 
-async def run_form_automation(dry_run: bool = True) -> None:
+async def run_form_automation(*, dry_run: bool = True) -> None:
     """
     Automate filling a web contact form.
 
@@ -71,8 +72,6 @@ async def run_form_automation(dry_run: bool = True) -> None:
     if dry_run:
         backend = make_auto_approve_backend(reviewer_name="test_harness")
     else:
-        from patterns.human_in_the_loop.approval_workflow import _console_backend
-
         backend = _console_backend
 
     workflow = ApprovalWorkflow(backend=backend, timeout_seconds=60)

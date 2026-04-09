@@ -56,7 +56,7 @@ class CrashRecovery:
 
     _LOCK_SUFFIX = ".lock"
 
-    def __init__(self, state_dir: Path | str = Path("/tmp/cu_sessions")) -> None:
+    def __init__(self, state_dir: Path | str = Path("/tmp/cu_sessions")) -> None:  # noqa: S108  # nosec B108
         self._state = SessionState(state_dir)
         self._state_dir = Path(state_dir)
         self._state_dir.mkdir(parents=True, exist_ok=True)
@@ -91,7 +91,7 @@ class CrashRecovery:
                     recovery_step=snapshot.step,
                 )
             except Exception as exc:
-                logger.error("Failed to load crash snapshot: %s", exc)
+                logger.exception("Failed to load crash snapshot")
                 return RecoveryResult(
                     recovered=False,
                     session_id=session_id,
@@ -117,7 +117,7 @@ class CrashRecovery:
         )
         logger.debug("Created lock for session %s", session_id)
 
-    def record_heartbeat(
+    def record_heartbeat(  # noqa: PLR0913
         self,
         session_id: str,
         step: int,

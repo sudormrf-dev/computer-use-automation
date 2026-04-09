@@ -12,7 +12,10 @@ import os
 import subprocess
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Self
 
 logger = logging.getLogger(__name__)
 
@@ -65,11 +68,11 @@ class VirtualDisplay:
     # Context manager
     # ------------------------------------------------------------------
 
-    def __enter__(self) -> VirtualDisplay:
+    def __enter__(self) -> Self:
         self.start()
         return self
 
-    def __exit__(self, *_: Any) -> None:
+    def __exit__(self, *_: object) -> None:
         self.stop()
 
     # ------------------------------------------------------------------
@@ -106,7 +109,8 @@ class VirtualDisplay:
                 stderr=subprocess.DEVNULL,
             )
         except FileNotFoundError as exc:
-            raise DisplayError("Xvfb not found — install xvfb package") from exc
+            msg = "Xvfb not found — install xvfb package"
+            raise DisplayError(msg) from exc
 
         self._wait_ready()
         logger.info("Xvfb ready on %s", self.display_string)
@@ -138,7 +142,8 @@ class VirtualDisplay:
             output_path: Destination file path (must end in .png).
         """
         if not self.is_running:
-            raise DisplayError("Virtual display is not running")
+            msg = "Virtual display is not running"
+            raise DisplayError(msg)
         env = {**os.environ, "DISPLAY": self.display_string}
         result = subprocess.run(
             ["scrot", output_path],
@@ -146,9 +151,11 @@ class VirtualDisplay:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
         if result.returncode != 0:
-            raise DisplayError(f"scrot failed: {result.stderr}")
+            msg = f"scrot failed: {result.stderr}"
+            raise DisplayError(msg)
 
     # ------------------------------------------------------------------
     # Private
@@ -163,6 +170,7 @@ class VirtualDisplay:
                 env=env,
                 capture_output=True,
                 text=True,
+                check=False,
             )
             if result.returncode == 0:
                 logger.debug("Display ready after %d attempts", i + 1)

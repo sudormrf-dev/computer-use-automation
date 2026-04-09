@@ -15,8 +15,11 @@ import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
-from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from typing import Self
 
 logger = logging.getLogger(__name__)
 
@@ -263,13 +266,13 @@ class AuditTrail:
         for sink in self._sinks:
             try:
                 sink(event)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("Audit sink error: %s", exc)
         logger.debug("Audit: %s", event.description)
         return event
 
-    def __enter__(self) -> AuditTrail:
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_: Any) -> None:
+    def __exit__(self, *_: object) -> None:
         self.close()

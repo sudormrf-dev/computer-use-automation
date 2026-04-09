@@ -11,7 +11,10 @@ import logging
 import subprocess
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Self
 
 logger = logging.getLogger(__name__)
 
@@ -64,11 +67,11 @@ class DockerSandbox:
     # Context manager
     # ------------------------------------------------------------------
 
-    def __enter__(self) -> DockerSandbox:
+    def __enter__(self) -> Self:
         self.start()
         return self
 
-    def __exit__(self, *_: Any) -> None:
+    def __exit__(self, *_: object) -> None:
         self.stop()
 
     # ------------------------------------------------------------------
@@ -131,6 +134,7 @@ class DockerSandbox:
                 ["docker", "stop", self._container_id],
                 capture_output=True,
                 timeout=30,
+                check=False,
             )
             self._started = False
 
@@ -141,7 +145,8 @@ class DockerSandbox:
     @property
     def container_id(self) -> str:
         if not self._container_id:
-            raise SandboxError("Sandbox not started")
+            msg = "Sandbox not started"
+            raise SandboxError(msg)
         return self._container_id
 
     def exec(self, command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -194,13 +199,16 @@ class DockerSandbox:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                check=False,
             )
             if result.returncode != 0:
-                raise SandboxError(
-                    f"Command {cmd[0]} failed (rc={result.returncode}): {result.stderr[:200]}"
-                )
-            return result
+                msg = f"Command {cmd[0]} failed (rc={result.returncode}): {result.stderr[:200]}"
+                raise SandboxError(msg)
         except FileNotFoundError as exc:
-            raise SandboxError(f"Docker not found: {exc}") from exc
+            msg = f"Docker not found: {exc}"
+            raise SandboxError(msg) from exc
         except subprocess.TimeoutExpired as exc:
-            raise SandboxError(f"Command timed out: {cmd}") from exc
+            msg = f"Command timed out: {cmd}"
+            raise SandboxError(msg) from exc
+        else:
+            return result

@@ -59,6 +59,9 @@ _CRITICAL_KEYWORDS = {
 
 _IRREVERSIBLE_ACTIONS = {"key_press", "type", "left_click"}  # context-dependent
 
+_LARGE_TEXT_THRESHOLD = 500
+_PREVIEW_TEXT_LIMIT = 60
+
 
 class ActionPreview:
     """
@@ -75,7 +78,7 @@ class ActionPreview:
         print(result.description)
     """
 
-    def assess(self, action_type: str, parameters: dict[str, Any]) -> PreviewResult:
+    def assess(self, action_type: str, parameters: dict[str, Any]) -> PreviewResult:  # noqa: C901
         """
         Evaluate an action and return a PreviewResult.
 
@@ -121,7 +124,7 @@ class ActionPreview:
         if action_type == "type" and risk_level == "low":
             # Typing is usually reversible, but flag large volumes
             text = str(parameters.get("text", ""))
-            if len(text) > 500:
+            if len(text) > _LARGE_TEXT_THRESHOLD:
                 risk_reasons.append("Large text input")
                 risk_level = "medium"
 
@@ -142,7 +145,7 @@ class ActionPreview:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _describe(action_type: str, parameters: dict[str, Any]) -> str:
+    def _describe(action_type: str, parameters: dict[str, Any]) -> str:  # noqa: PLR0911
         """Generate a human-readable one-line description."""
         if action_type == "screenshot":
             return "Take a screenshot of the current screen"
@@ -157,7 +160,7 @@ class ActionPreview:
             return f"Right-click at ({x}, {y})"
         if action_type == "type":
             text = str(parameters.get("text", ""))
-            preview = text[:60] + "…" if len(text) > 60 else text
+            preview = text[:_PREVIEW_TEXT_LIMIT] + "…" if len(text) > _PREVIEW_TEXT_LIMIT else text
             return f"Type text: {preview!r}"
         if action_type == "key":
             return f"Press key: {parameters.get('text', '')}"

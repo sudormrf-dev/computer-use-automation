@@ -5,10 +5,10 @@ from .docker_sandbox import DockerSandbox, SandboxConfig
 from .resource_limits import ResourceLimits, apply_resource_limits
 
 __all__ = [
+    "DisplayConfig",
     "DockerSandbox",
+    "ResourceLimits",
     "SandboxConfig",
     "VirtualDisplay",
-    "DisplayConfig",
-    "ResourceLimits",
     "apply_resource_limits",
 ]

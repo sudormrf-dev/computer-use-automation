@@ -7,4 +7,4 @@ from .computer_use_session import (
     TaskResult,
 )
 
-__all__ = ["ComputerUseSession", "SessionConfig", "TaskResult", "AnthropicClient"]
+__all__ = ["AnthropicClient", "ComputerUseSession", "SessionConfig", "TaskResult"]

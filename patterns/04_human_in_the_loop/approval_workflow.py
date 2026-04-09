@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -79,6 +80,7 @@ class ApprovalWorkflow:
         self,
         backend: ApprovalBackend | None = None,
         timeout_seconds: float = 300.0,
+        *,
         auto_approve_low_risk: bool = False,
         escalation_backend: ApprovalBackend | None = None,
     ) -> None:
@@ -126,14 +128,6 @@ class ApprovalWorkflow:
                 self._backend(request),
                 timeout=self._timeout,
             )
-            logger.info(
-                "Decision received: id=%s decision=%s reviewer=%s",
-                request.request_id,
-                response.decision,
-                response.reviewer,
-            )
-            return response
-
         except TimeoutError:
             logger.warning(
                 "Approval timed out after %.0fs: id=%s",
@@ -145,16 +139,26 @@ class ApprovalWorkflow:
                 try:
                     response = await self._escalation_backend(request)
                     response.decision = ApprovalDecision.ESCALATED
+                except Exception:
+                    logger.exception("Escalation failed")
+                else:
                     return response
-                except Exception as exc:
-                    logger.error("Escalation failed: %s", exc)
 
+            reason = f"No response within {self._timeout}s"
             return ApprovalResponse(
                 request_id=request.request_id,
                 decision=ApprovalDecision.TIMED_OUT,
                 reviewer="system",
-                reason=f"No response within {self._timeout}s",
+                reason=reason,
             )
+        else:
+            logger.info(
+                "Decision received: id=%s decision=%s reviewer=%s",
+                request.request_id,
+                response.decision,
+                response.reviewer,
+            )
+            return response
 
     def resolve_pending(self, request_id: str, response: ApprovalResponse) -> bool:
         """
@@ -180,9 +184,7 @@ async def _console_backend(request: ApprovalRequest) -> ApprovalResponse:
 
     Prompts the operator via stdin. Not suitable for production.
     """
-    import sys
-
-    print(
+    print(  # noqa: T201
         f"\n[APPROVAL REQUIRED]\n"
         f"  Request ID : {request.request_id}\n"
         f"  Session    : {request.session_id}\n"

@@ -11,7 +11,10 @@ import logging
 import subprocess
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Self
 
 logger = logging.getLogger(__name__)
 
@@ -75,11 +78,11 @@ class VDISession:
     # Context manager
     # ------------------------------------------------------------------
 
-    def __enter__(self) -> VDISession:
+    def __enter__(self) -> Self:
         self.connect()
         return self
 
-    def __exit__(self, *_: Any) -> None:
+    def __exit__(self, *_: object) -> None:
         self.disconnect()
 
     # ------------------------------------------------------------------
@@ -99,7 +102,8 @@ class VDISession:
         elif cfg.provider == VDIProvider.VNC:
             self._connect_vnc()
         else:
-            raise VDIError(f"Provider {cfg.provider} not yet implemented")
+            msg = f"Provider {cfg.provider} not yet implemented"
+            raise VDIError(msg)
 
         self._connected = True
 
@@ -125,16 +129,19 @@ class VDISession:
     def take_screenshot(self) -> bytes:
         """Capture the current VDI screen as raw PNG bytes."""
         if not self._connected:
-            raise VDIError("Not connected to VDI")
+            msg = "Not connected to VDI"
+            raise VDIError(msg)
         if self.config.provider == VDIProvider.MOCK:
             return self._mock_screenshot()
         result = subprocess.run(
             ["import", "-window", "root", "-display", self.config.display, "png:-"],
             capture_output=True,
             timeout=10,
+            check=False,
         )
         if result.returncode != 0:
-            raise VDIError(f"Screenshot failed: {result.stderr.decode()[:200]}")
+            msg = f"Screenshot failed: {result.stderr.decode()[:200]}"
+            raise VDIError(msg)
         return result.stdout
 
     def send_key(self, key: str) -> None:
@@ -147,6 +154,7 @@ class VDISession:
             env={"DISPLAY": self.config.display},
             capture_output=True,
             timeout=5,
+            check=False,
         )
 
     def send_type(self, text: str) -> None:
@@ -159,6 +167,7 @@ class VDISession:
             env={"DISPLAY": self.config.display},
             capture_output=True,
             timeout=30,
+            check=False,
         )
 
     def click(self, x: int, y: int, button: int = 1) -> None:
@@ -171,6 +180,7 @@ class VDISession:
             env={"DISPLAY": self.config.display},
             capture_output=True,
             timeout=5,
+            check=False,
         )
 
     # ------------------------------------------------------------------
@@ -217,11 +227,9 @@ class VDISession:
 
     @staticmethod
     def _mock_screenshot() -> bytes:
-
-        png = (
+        return (
             b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
             b"\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
             b"\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01"
             b"\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
         )
-        return png
