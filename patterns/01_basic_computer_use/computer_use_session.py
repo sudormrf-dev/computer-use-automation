@@ -99,7 +99,7 @@ class StepStatus(StrEnum):
 class SessionConfig:
     """Configuration for a ComputerUseSession."""
 
-    model: str = "claude-opus-4-0"
+    model: str = "claude-opus-4-5"
     max_steps: int = 50
     require_approval: bool = False
     screenshot_interval_ms: int = 500
@@ -189,7 +189,7 @@ class ComputerUseSession:
     """
 
     COMPUTER_TOOL: ClassVar[dict[str, Any]] = {
-        "type": "computer_20241022",
+        "type": "computer_20250124",
         "name": "computer",
         "display_width_px": 1920,
         "display_height_px": 1080,
@@ -250,30 +250,30 @@ class ComputerUseSession:
 
                 screenshot_b64 = self.screen.take_screenshot()
 
-                # Append screenshot as a user turn
-                self._messages.append(
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "tool_result",
-                                "tool_use_id": f"step_{step}",
-                                "content": [
-                                    {
-                                        "type": "image",
-                                        "source": {
-                                            "type": "base64",
-                                            "media_type": "image/png",
-                                            "data": screenshot_b64,
-                                        },
-                                    }
-                                ],
-                            }
-                        ],
-                    }
-                    if step > 0
-                    else {"role": "user", "content": task}
-                )
+                # Append screenshot as a tool_result user turn (only after step 0;
+                # step 0 already has the task message as the first history entry).
+                if step > 0:
+                    self._messages.append(
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "type": "tool_result",
+                                    "tool_use_id": f"step_{step}",
+                                    "content": [
+                                        {
+                                            "type": "image",
+                                            "source": {
+                                                "type": "base64",
+                                                "media_type": "image/png",
+                                                "data": screenshot_b64,
+                                            },
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    )
 
                 response = self.client.create_message(
                     model=self.config.model,
