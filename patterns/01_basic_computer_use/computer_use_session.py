@@ -26,7 +26,9 @@ logger = logging.getLogger(__name__)
 
 @runtime_checkable
 class AnthropicClient(Protocol):
-    """Minimal protocol for a computer-use client; satisfied by AnthropicClientAdapter and test doubles.
+    """Minimal protocol for a computer-use client.
+
+    Satisfied by :class:`AnthropicClientAdapter` and test doubles.
 
     Note: the real ``anthropic.Anthropic`` SDK exposes ``client.messages.create(...)``
     rather than a flat ``create_message`` method.  Use :class:`AnthropicClientAdapter`
